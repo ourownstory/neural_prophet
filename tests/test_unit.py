@@ -1003,6 +1003,20 @@ def test_ffill_in_future_df():
     m.make_future_dataframe(df, periods=10, n_historic_predictions=5)
 
 
+def test_predict_future_with_imputation_disabled():
+    df = pd.DataFrame({"ds": pd.date_range("2024-01-01", periods=30), "y": np.arange(30), "active": 1.0})
+    m = NeuralProphet(n_lags=2, impute_missing=False, epochs=EPOCHS, batch_size=BATCH_SIZE, learning_rate=LR)
+    m.add_seasonality(name="conditional_weekly", period=7, fourier_order=3, condition_name="active")
+    m.fit(df, freq="D", minimal=True)
+    future = m.make_future_dataframe(df, periods=1)
+    future["active"] = 1.0
+
+    forecast = m.predict(future)
+
+    assert forecast["ds"].iloc[-1] == df["ds"].iloc[-1] + pd.Timedelta(days=1)
+    assert pd.notna(forecast["yhat1"].iloc[-1])
+
+
 def test_handle_negative_values_remove():
     df = pd.read_csv(PEYTON_FILE, nrows=NROWS)
     # Insert a negative value
