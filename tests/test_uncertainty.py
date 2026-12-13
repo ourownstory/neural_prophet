@@ -4,10 +4,12 @@ import logging
 import os
 import pathlib
 
+import numpy as np
 import pandas as pd
 import pytest
 
 from neuralprophet import NeuralProphet, uncertainty_evaluate
+from neuralprophet.uncertainty import Conformal
 
 log = logging.getLogger("NP.test")
 log.setLevel("ERROR")
@@ -241,3 +243,41 @@ def test_asymmetrical_quantiles():
         decompose=decompose,
     )
     uncertainty_evaluate(forecast)
+
+
+@pytest.mark.parametrize("method", ["cqr", "naive"])
+def test_conformal_show_all_pi_multi_step_no_duplicate_columns(method):
+    n_forecasts = 12
+    n_rows = 30
+    y = np.linspace(10.0, 40.0, n_rows)
+    cal_data = {"ds": pd.date_range("2020-01-01", periods=n_rows, freq="D"), "y": y}
+    test_data = {"ds": pd.date_range("2020-02-01", periods=n_rows, freq="D"), "y": y}
+    for k in range(1, n_forecasts + 1):
+        cal_data[f"yhat{k}"] = y + 0.5 * k
+        test_data[f"yhat{k}"] = y
+        cal_data[f"yhat{k} 5.0%"] = y - k
+        cal_data[f"yhat{k} 95.0%"] = y + k
+        test_data[f"yhat{k} 5.0%"] = y - 2 * k
+        test_data[f"yhat{k} 95.0%"] = y + 2 * k
+
+    df_cal = pd.DataFrame(cal_data)
+    df_test = pd.DataFrame(test_data)
+
+    conformal = Conformal(alpha=0.1, method=method, n_forecasts=n_forecasts, quantiles=[0.05, 0.95])
+    forecast = conformal.predict(df=df_test.copy(), df_cal=df_cal.copy(), show_all_PI=True)
+
+    assert forecast.columns.is_unique
+    for k in range(1, n_forecasts + 1):
+        assert f"yhat{k} 5.0%" in forecast.columns
+        assert f"yhat{k} 95.0%" in forecast.columns
+        if method == "cqr":
+            assert f"yhat{k} 95.0% - qhat{k}" in forecast.columns
+            assert f"yhat{k} 5.0% + qhat{k}" in forecast.columns
+        else:
+            assert f"yhat{k} - qhat{k}" in forecast.columns
+            assert f"yhat{k} + qhat{k}" in forecast.columns
+
+    df_eval = uncertainty_evaluate(forecast)
+    for k in range(1, n_forecasts + 1):
+        expected_width = 2.0 * k if method == "cqr" else float(k)
+        assert df_eval[(f"yhat{k}", "interval_width")].iloc[0] == pytest.approx(expected_width)
