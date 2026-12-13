@@ -111,7 +111,7 @@ class Conformal:
 
             # if show_all_PI is True, add the quantile regression prediction intervals
             if show_all_PI:
-                df_quantiles = [col for col in df_qr.columns if "%" in col and f"yhat{step_number}" in col]
+                df_quantiles = [col for col in df_qr.columns if "%" in col and col.startswith(f"yhat{step_number} ")]
                 df_add = df_qr[df_quantiles]
 
                 if self.method == "naive":
@@ -323,7 +323,7 @@ def uncertainty_evaluate(df_forecast: pd.DataFrame) -> pd.DataFrame:
         y = df_forecast_eval["y"].values
         # only relevant if show_all_PI is true
         if len([col for col in cols if "qhat" in col]) > 0:
-            qhat_cols = [col for col in cols if f"qhat{step_number}" in col]
+            qhat_cols = [col for col in cols if col.endswith(f" qhat{step_number}")]
             yhat_lo = df_forecast_eval[qhat_cols[0]].values
             yhat_hi = df_forecast_eval[qhat_cols[-1]].values
         else:

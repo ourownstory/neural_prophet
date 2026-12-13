@@ -3198,7 +3198,7 @@ class NeuralProphet:
         fig = self.highlight_nth_step_ahead_of_each_forecast(n_highlight).plot(df_qr, plotting_backend="plotly")
 
         # get conformal prediction intervals
-        cp_cols = [col for col in df.columns if f"qhat{n_highlight}" in col]
+        cp_cols = [col for col in df.columns if col.endswith(f" qhat{n_highlight}")]
 
         plotting_backend = select_plotting_backend(model=self, plotting_backend=plotting_backend)
         if plotting_backend.startswith("plotly"):
